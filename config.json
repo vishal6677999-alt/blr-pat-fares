@@ -1,0 +1,18 @@
+{
+  "origin": "BLR",
+  "destination": "PAT",
+  "dates": [],
+  "date_ranges": [{ "from": "2027-01-14", "to": "2027-01-31" }],
+  "rolling_window": { "enabled": false, "from_days": 1, "to_days": 30 },
+  "check_interval_tiers": [
+    { "max_days_out": 7,   "every_hours": 24 },
+    { "max_days_out": 21,  "every_hours": 48 },
+    { "max_days_out": 60,  "every_hours": 96 },
+    { "max_days_out": 400, "every_hours": 120 }
+  ],
+  "focus_top_n": 6,
+  "non_focus_multiplier": 2,
+  "daily_digest": true,
+  "min_drop_inr": 1,
+  "monthly_search_limit": 240
+}
