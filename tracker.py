@@ -156,6 +156,8 @@ def search_fare(cfg, travel_date):
         "travel_class": "1",                              # 1 = economy
         "adults": "1", "currency": "INR", "hl": "en", "gl": "in", "api_key": key,
     }
+    if cfg.get("nonstop_only"):
+        params["stops"] = "1"                             # 1 = non-stop only
     data = http_json("https://serpapi.com/search.json?" + urllib.parse.urlencode(params))
     err = data.get("error")
     if err:
@@ -166,6 +168,8 @@ def search_fare(cfg, travel_date):
         raise FareError(err)
     opts = [o for o in (data.get("best_flights") or []) + (data.get("other_flights") or [])
             if isinstance(o.get("price"), (int, float)) and o.get("flights")]
+    if cfg.get("nonstop_only"):                           # safety net: keep single-segment flights only
+        opts = [o for o in opts if len(o["flights"]) == 1 and not o.get("layovers")]
     if not opts:
         return data, None, 0
     opts.sort(key=lambda o: (o["price"], o["flights"][0].get("departure_airport", {}).get("time", "")))
@@ -207,7 +211,7 @@ def telegram(text, button_url=None):
         raise FareError(f"Telegram rejected message: {res}")
 
 
-def email_send(subject, text, link=None):
+def email_send(subject, text, link=None, urgent=False):
     """Gmail SMTP. Returns False (silently) if email is not configured."""
     user, pw, to = (os.environ.get(k) for k in ("EMAIL_USER", "EMAIL_APP_PASSWORD", "EMAIL_TO"))
     if not (user and pw and to):
@@ -217,6 +221,8 @@ def email_send(subject, text, link=None):
         f'<br><br><a href="{html.escape(link)}">Open in Google Flights</a>' if link else "")
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
+    if urgent:
+        msg["Importance"], msg["X-Priority"] = "high", "1"
     msg.set_content(plain)
     msg.add_alternative(f"<div style='font-family:sans-serif;font-size:15px'>{body}</div>", subtype="html")
     try:
@@ -228,11 +234,11 @@ def email_send(subject, text, link=None):
     return True
 
 
-def notify_all(subject, text, link=None):
+def notify_all(subject, text, link=None, urgent=False):
     """Send via Telegram and email. Returns (delivered_on_at_least_one_channel, error_list)."""
     ok, errs = False, []
     for name, fn in (("Telegram", lambda: telegram(text, link) or True),
-                     ("Email", lambda: email_send(subject, text, link))):
+                     ("Email", lambda: email_send(subject, text, link, urgent))):
         try:
             ok = bool(fn()) or ok
         except FareError as e:
@@ -248,21 +254,27 @@ def fmt_time(ts):
         return ts
 
 
-def drop_message(cfg, travel_date, fare, prev, prior_low, board=None):
+def drop_message(cfg, travel_date, fare, prev, prior_low, board=None, budget_max=None):
     e = html.escape
     d = datetime.strptime(travel_date, "%Y-%m-%d").strftime("%a, %d %b %Y")
-    drop = prev - fare["price"]
-    lines = [
-        f"✈️ <b>Fare drop: {cfg['origin']} → {cfg['destination']}</b>",
-        f"📅 {d} · one-way · economy", "",
-        f"💰 <b>{inr(fare['price'])}</b>  (was {inr(prev)} · −{inr(drop)}, −{drop / prev * 100:.1f}%)",
-    ]
-    if prior_low is not None and fare["price"] < prior_low:
-        lines.append("🏆 New lowest fare recorded for this date")
-    elif prior_low is not None and fare["price"] == prior_low:
-        lines.append("🏆 Matches the lowest fare recorded for this date")
+    p = fare["price"]
+    in_budget = budget_max is not None and p <= budget_max
+    head = "🚨 <b>BUDGET DEAL" if in_budget else "✈️ <b>Fare drop"
+    lines = [f"{head}: {cfg['origin']} → {cfg['destination']}</b>",
+             f"📅 {d} · one-way · economy" + (" · non-stop" if cfg.get("nonstop_only") else ""), ""]
+    if prev is None:
+        lines.append(f"💰 <b>{inr(p)}</b>  (first fare seen · within your ≤ {inr(budget_max)} budget)")
     else:
-        lines.append(f"Lowest recorded so far: {inr(prior_low)}" if prior_low else "")
+        drop = prev - p
+        lines.append(f"💰 <b>{inr(p)}</b>  (was {inr(prev)} · −{inr(drop)}, −{drop / prev * 100:.1f}%)")
+        if in_budget:
+            lines.append(f"✅ Within your ≤ {inr(budget_max)} budget")
+    if prior_low is not None and p < prior_low:
+        lines.append("🏆 New lowest fare recorded for this date")
+    elif prior_low is not None and p == prior_low:
+        lines.append("🏆 Matches the lowest fare recorded for this date")
+    elif prior_low:
+        lines.append(f"Lowest recorded so far: {inr(prior_low)}")
     stops = "non-stop" if fare["stops"] == 0 else f"{fare['stops']} stop" + ("s" if fare["stops"] > 1 else "") + \
         (f" ({e(fare['layovers'])})" if fare["layovers"] else "")
     dur = fare["duration_min"]
@@ -273,7 +285,7 @@ def drop_message(cfg, travel_date, fare, prev, prior_low, board=None):
         lines.append(f"Google rates this fare: {e(fare['price_level'])}")
     if board and len(board) > 1:
         lines += ["", "📊 Cheapest dates in your window now:"] + best_dates_lines(board, 3)
-    return "\n".join(l for l in lines if l is not None)
+    return "\n".join(lines)
 
 
 # ---------- flexible-date helpers ----------
@@ -303,13 +315,16 @@ def maybe_digest(cfg, state, targets, now):
     if not cfg.get("daily_digest") or now.hour < 8 or state.get("digest_date") == now.date().isoformat():
         return
     board = price_board(state, targets)
-    if len(board) < 2:
+    if len(board) < 1:
         return
     month = now.strftime("%Y-%m")
-    text = ("📊 <b>BLR → PAT daily fare summary</b>\nCheapest dates now (one-way, economy):\n"
+    text = ("📊 <b>BLR → PAT daily fare summary</b>\nCheapest dates now (one-way, economy" + (", non-stop" if cfg.get("nonstop_only") else "") + "):\n"
             + "\n".join(best_dates_lines(board, 5))
             + f"\n\nTracking {len(targets)} dates · {state['usage'].get(month, 0)}/{cfg['monthly_search_limit']} "
               "searches used this month")
+    missing = [t for t in targets if t.isoformat() not in board]
+    if missing and cfg.get("nonstop_only"):
+        text += "\nNo non-stop fare found for: " + ", ".join(t.strftime("%d %b") for t in missing)
     cheapest = min(board, key=lambda d: (board[d], d))
     ok, _ = notify_all("BLR→PAT daily fare summary", text, google_flights_link(cfg, None, cheapest))
     if ok:
@@ -330,6 +345,13 @@ def run(force=False):
     if not targets:
         log("No upcoming watched dates. Update config.json.")
         return
+    sig = f"nonstop={bool(cfg.get('nonstop_only'))}"
+    if state.get("filter_sig") != sig:        # search filters changed: old prices aren't comparable
+        if state["dates"]:
+            for r in state["dates"].values():
+                r.clear()
+            log("Search filters changed: price baselines reset.")
+        state["filter_sig"] = sig
     for td in targets:
         ds = td.isoformat()
         rec = state["dates"].setdefault(ds, {})
@@ -370,16 +392,24 @@ def run(force=False):
 
         prev, prior_low = rec.get("last_price"), rec.get("min_price")
         notified_ok = True
-        if prev is not None and fare["price"] <= prev - cfg["min_drop_inr"]:
+        bcfg = cfg.get("budget") or {}
+        bmax = bcfg.get("max_inr") if bcfg.get("enabled") else None
+        in_budget = bmax is not None and fare["price"] <= bmax
+        is_drop = prev is not None and fare["price"] <= prev - cfg["min_drop_inr"]
+        if is_drop or (prev is None and in_budget):
             board = price_board(state, targets)
             board[ds] = fare["price"]
-            text = drop_message(cfg, ds, fare, prev, prior_low, board)
-            subject = (f"Fare drop BLR→PAT {datetime.strptime(ds, '%Y-%m-%d').strftime('%d %b')}: "
-                       f"{inr(fare['price'])} (was {inr(prev)})")
-            notified_ok, errs = notify_all(subject, text, google_flights_link(cfg, data, ds))
+            text = drop_message(cfg, ds, fare, prev, prior_low, board, bmax if in_budget else None)
+            dtxt = datetime.strptime(ds, "%Y-%m-%d").strftime("%d %b")
+            kind = " non-stop" if cfg.get("nonstop_only") else ""
+            if in_budget:
+                subject = f"🚨 BUDGET DEAL BLR→PAT {dtxt}{kind}: {inr(fare['price'])}"
+            else:
+                subject = f"Fare drop BLR→PAT {dtxt}{kind}: {inr(fare['price'])} (was {inr(prev)})"
+            notified_ok, errs = notify_all(subject, text, google_flights_link(cfg, data, ds), urgent=in_budget)
             if notified_ok:
                 alerts += 1
-                log(f"{ds}: DROP {prev} -> {fare['price']} (alert sent)")
+                log(f"{ds}: ALERT {prev} -> {fare['price']} (sent{', BUDGET DEAL' if in_budget else ''})")
             else:
                 errors.extend(errs)
                 log(f"{ds}: drop detected but no channel delivered it")
