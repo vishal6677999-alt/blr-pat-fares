@@ -55,63 +55,63 @@
       "min_price_at": "2026-11-23T01:13:29+05:30"
     },
     "2027-01-23": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9645,
-      "min_price": 9645,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9593,
+      "min_price": 9593,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-24": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-25": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9134,
+      "min_price": 9134,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-26": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-27": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-28": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-29": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-30": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     },
     "2027-01-31": {
-      "last_checked": "2026-11-13T17:16:20+05:30",
-      "last_price": 9383,
-      "min_price": 9383,
-      "min_price_at": "2026-11-13T17:16:20+05:30"
+      "last_checked": "2026-11-24T05:26:02+05:30",
+      "last_price": 9330,
+      "min_price": 9330,
+      "min_price_at": "2026-11-24T05:26:02+05:30"
     }
   },
   "digest_date": "2026-11-23",
   "filter_sig": "nonstop=True",
   "usage": {
-    "2026-11": 50
+    "2026-11": 59
   }
 }
